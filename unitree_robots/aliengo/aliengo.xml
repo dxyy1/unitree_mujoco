@@ -1,0 +1,464 @@
+<mujoco model="aliengo">
+  <!-- Exactly as in go1, we leave integrator/gravity lines commented out -->
+  <!-- <option integrator="RK4" gravity="0 0 -9.81"/> -->
+  <!-- <option integrator="RK4" gravity="0 0 0"/> -->
+  <option cone="elliptic" impratio="100"/>
+
+  <!-- Same compiler settings as go1, but keep meshdir="assets" 
+       so your aliengo STL files go in that folder -->
+  <compiler angle="radian" meshdir="meshes" autolimits="true"/>
+
+  <!-- ========== DEFAULTS ==========
+       We start with the go1 defaults (class="go1") so we keep friction=0.6,
+       margin=0.001, condim=1, etc.  Then we overwrite abduction/hip/knee/foot
+       (and the 'collision' class) with aliengo's definitions for those,
+       so that the joint axes, ranges, foot-sphere size, collision shape, etc.
+       match aliengo.
+  -->
+  <default>
+    <!-- go1-like top-level defaults -->
+    <default class="aliengo">
+      <geom friction="0.6" margin="0.001" condim="1"/> <!-- friction = 0.6 -->
+      <joint axis="0 1 0" damping="0.1" armature="0.01" frictionloss="0.2"/>
+      <motor ctrlrange="-23.7 23.7"/>
+    </default>
+
+    <!-- Overwrite with aliengo kinematics (axis/range/damping)
+         plus foot shape, collisions, etc. -->
+    <default class="abduction">
+      <!-- AlienGo abduction: axis around X, ±70° range, small damping -->
+      <joint axis="1 0 0" range="-1.22173 1.22173" damping="1"/>
+    </default>
+
+    <default class="hip">
+      <!-- AlienGo hip pitch range: -1.5708 to +4.501 (same as file) -->
+      <joint axis="0 1 0" range="-1.5708 4.501" damping="1"/>
+    </default>
+
+    <default class="knee">
+      <!-- AlienGo knee range: -2.77507 .. -0.645772 -->
+      <joint axis="0 1 0" range="-2.77507 -0.645772" damping="1"/>
+      <!-- Also sets a wider ctrlrange for knee motors -->
+      <motor ctrlrange="-45.43 45.43"/>
+    </default>
+
+    <default class="visual">
+      <!-- For drawing meshes with no contact or collision (group="2"). 
+           We keep aliengo’s mesh-based visual style. -->
+      <geom type="mesh" contype="0" conaffinity="0" group="2" material="dark"/>
+    </default>
+
+    <default class="collision">
+      <!-- AlienGo’s default collision geom is a capsule (group=3). -->
+      <geom group="3" type="capsule"/>
+    </default>
+
+    <default class="foot">
+      <!-- AlienGo foot-sphere: bigger radius=0.03, friction=0.8 etc. -->
+      <geom
+        type="sphere"
+        size="0.03"
+        pos="0 0 -0.25"
+        priority="1"
+        solimp="0.015 1 0.03"
+        condim="6"
+        friction="0.01 0.02 0.01" 
+      />
+    </default>
+  </default>
+
+  <!-- ========== ASSETS ==========
+       Keep the same "dark" material, but switch all mesh references
+       to AlienGo’s stl files. 
+  -->
+  <asset>
+    <material name="dark" rgba="0.1 0.1 0.1 1"/>
+    <mesh class="aliengo" file="trunk.stl"/>
+    <mesh class="aliengo" file="hip.stl"/>
+    <mesh class="aliengo" file="thigh_mirror.stl"/>
+    <mesh class="aliengo" file="calf.stl"/>
+    <mesh class="aliengo" file="thigh.stl"/>
+  </asset>
+
+  <!-- ========== WORLDBODY ========== -->
+  <worldbody>
+    <!-- Light and camera, etc., come from go1. Just retarget the light to "trunk." -->
+    <light name="spotlight" mode="targetbodycom" target="trunk" pos="0 -1 2"/>
+
+    <!-- Replace go1’s 'base_link' with AlienGo's trunk body. 
+         Keep the inertial, collisions, and mesh visual from aliengo.
+         Keep the go1 childclass="go1" so it uses top-level friction, etc.
+    -->
+    <body name="trunk" pos="-2.0 2.0 0.57" childclass="aliengo">
+      <inertial
+        pos="0.00846406 0.00404455 -0.000762916"
+        quat="-3.12625e-05 0.708321 0.00247254 0.705886"
+        mass="9.042"
+        diaginertia="0.174706 0.161175 0.033357"
+      />
+      <freejoint/>
+
+      <!-- From go1: a camera, plus the "head" site, just for reference -->
+      <camera name="tracking" mode="trackcom" pos="0 -1 0.8" xyaxes="1 0 0 0 1 1"/>
+      <site name="head" pos="0.3 0 0" rgba="1 0 0 1" size="0.02" group="5"/>
+
+      <!-- Visual trunk mesh from aliengo, plus its bounding box collision. -->
+      <geom class="visual" mesh="trunk"/>
+      <geom class="collision" type="box" size="0.18 0.075 0.056"/>
+
+      <!-- Lidar mount + site from go1 or aliengo (they're quite similar). -->
+      <body name="lidar_mount" pos="0.25 0 0">
+        <site name="livox_lidar" pos="0.0 0 0.33" size="0.01" rgba="0 1 0 1"/>
+      </body>
+      <site name="imu" pos="0 0 0"/>
+
+      <!-- ==================
+           FRONT RIGHT LEG
+           ================== -->
+      <body name="FR_hip" pos="0.2399 -0.051 0" childclass="abduction">
+        <inertial
+          pos="-0.022191 -0.015144 -0.000015"
+          quat="0.0135493 0.706835 -0.0117635 0.707151"
+          mass="1.993"
+          diaginertia="0.00558695 0.00491009 0.00290132"
+        />
+        <joint name="FR_hip_joint"/>
+        <geom class="visual" mesh="hip" quat="0 1 0 0"/>
+        <geom
+          class="collision"
+          type="cylinder"
+          size="0.046 0.0209"
+          pos="0 -0.083 0"
+          quat="0.707107 0.707107 0 0"
+        />
+
+        <body name="FR_thigh" pos="0 -0.083 0" childclass="hip">
+          <inertial
+            pos="-0.005607 0.003877 -0.048199"
+            quat="0.694544 -0.0335669 -0.031246 0.717987"
+            mass="0.639"
+            diaginertia="0.0058474 0.00571186 0.000324584"
+          />
+          <joint name="FR_thigh_joint"/>
+          <geom class="visual" mesh="thigh_mirror"/>
+          <geom
+            class="collision"
+            type="box"
+            size="0.125 0.0187 0.0215"
+            pos="0 0 -0.125"
+            quat="0.707107 0 0.707107 0"
+          />
+
+          <body name="FR_calf" pos="0 0 -0.25" childclass="knee">
+            <inertial
+              pos="0.00215606 0.00004884 -0.166671"
+              quat="0.707462 0.00517582 0.00535172 0.706712"
+              mass="0.267"
+              diaginertia="0.00690975 0.00689712 0.000054885"
+            />
+            <joint name="FR_calf_joint"/>
+            <geom class="visual" mesh="calf"/>
+            <geom
+              class="collision"
+              type="box"
+              size="0.125 0.0104 0.008"
+              pos="0 0 -0.125"
+              quat="0.707107 0 0.707107 0"
+            />
+            <geom name="FR" class="foot"/>
+
+            <!-- Foot-sphere child body, just like aliengo. -->
+            <body name="FR_foot_sphere" pos="0 0 -0.25">
+              <geom name="FR_foot_sphere" type="sphere" size="0.03" mass="0" rgba="1 0 0 1" friction="0.1 0.02 0.01"/>
+              <site name="FR_foot_site" pos="0 0 0" rgba="1 0 0 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================
+           FRONT LEFT LEG
+           ================== -->
+      <body name="FL_hip" pos="0.2399 0.051 0" childclass="abduction">
+        <inertial
+          pos="-0.022191 0.015144 -0.000015"
+          quat="-0.0135493 0.706835 0.0117635 0.707151"
+          mass="1.993"
+          diaginertia="0.00558695 0.00491009 0.00290132"
+        />
+        <joint name="FL_hip_joint"/>
+        <geom class="visual" mesh="hip"/>
+        <geom
+          class="collision"
+          type="cylinder"
+          size="0.046 0.0209"
+          pos="0 0.083 0"
+          quat="0.707107 0.707107 0 0"
+        />
+
+        <body name="FL_thigh" pos="0 0.083 0" childclass="hip">
+          <inertial
+            pos="-0.005607 -0.003877 -0.048199"
+            quat="0.717987 -0.031246 -0.0335669 0.694544"
+            mass="0.639"
+            diaginertia="0.0058474 0.00571186 0.000324584"
+          />
+          <joint name="FL_thigh_joint"/>
+          <geom class="visual" mesh="thigh"/>
+          <geom
+            class="collision"
+            type="box"
+            size="0.125 0.0187 0.0215"
+            pos="0 0 -0.125"
+            quat="0.707107 0 0.707107 0"
+          />
+
+          <body name="FL_calf" pos="0 0 -0.25" childclass="knee">
+            <inertial
+              pos="0.00215606 0.00004884 -0.166671"
+              quat="0.707462 0.00517582 0.00535172 0.706712"
+              mass="0.267"
+              diaginertia="0.00690975 0.00689712 0.000054885"
+            />
+            <joint name="FL_calf_joint"/>
+            <geom class="visual" mesh="calf"/>
+            <geom
+              class="collision"
+              type="box"
+              size="0.125 0.0104 0.008"
+              pos="0 0 -0.125"
+              quat="0.707107 0 0.707107 0"
+            />
+            <geom name="FL" class="foot"/>
+
+            <body name="FL_foot_sphere" pos="0 0 -0.25">
+              <geom name="FL_foot_sphere" type="sphere" size="0.03" mass="0" rgba="1 0 0 1" friction="0.1 0.02 0.01"/>
+              <site name="FL_foot_site" pos="0 0 0" rgba="1 0 0 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================
+           REAR RIGHT LEG
+           ================== -->
+      <body name="RR_hip" pos="-0.2399 -0.051 0" childclass="abduction">
+        <inertial
+          pos="0.022191 -0.015144 -0.000015"
+          quat="-0.0117635 0.707151 0.0135493 0.706835"
+          mass="1.993"
+          diaginertia="0.00558695 0.00491009 0.00290132"
+        />
+        <joint name="RR_hip_joint"/>
+        <!-- Visual uses aliengo mesh with quat="0 0 0 -1" -->
+        <geom class="visual" mesh="hip" quat="0 0 0 -1"/>
+        <geom
+          class="collision"
+          type="cylinder"
+          size="0.046 0.0209"
+          pos="0 -0.083 0"
+          quat="0.707107 0.707107 0 0"
+        />
+
+        <body name="RR_thigh" pos="0 -0.083 0" childclass="hip">
+          <inertial
+            pos="-0.005607 0.003877 -0.048199"
+            quat="0.694544 -0.0335669 -0.031246 0.717987"
+            mass="0.639"
+            diaginertia="0.0058474 0.00571186 0.000324584"
+          />
+          <joint name="RR_thigh_joint"/>
+          <geom class="visual" mesh="thigh_mirror"/>
+          <geom
+            class="collision"
+            type="box"
+            size="0.125 0.0187 0.0215"
+            pos="0 0 -0.125"
+            quat="0.707107 0 0.707107 0"
+          />
+
+          <body name="RR_calf" pos="0 0 -0.25" childclass="knee">
+            <inertial
+              pos="0.00215606 0.00004884 -0.166671"
+              quat="0.707462 0.00517582 0.00535172 0.706712"
+              mass="0.267"
+              diaginertia="0.00690975 0.00689712 0.000054885"
+            />
+            <joint name="RR_calf_joint"/>
+            <geom class="visual" mesh="calf"/>
+            <geom
+              class="collision"
+              type="box"
+              size="0.125 0.0104 0.008"
+              pos="0 0 -0.125"
+              quat="0.707107 0 0.707107 0"
+            />
+            <geom name="RR" class="foot"/>
+
+            <body name="RR_foot_sphere" pos="0 0 -0.25">
+              <geom name="RR_foot_sphere" type="sphere" size="0.03" mass="0" rgba="1 0 0 1" friction="0.1 0.02 0.01"/>
+              <site name="RR_foot_site" pos="0 0 0" rgba="1 0 0 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================
+           REAR LEFT LEG
+           ================== -->
+      <body name="RL_hip" pos="-0.2399 0.051 0" childclass="abduction">
+        <inertial
+          pos="0.022191 0.015144 -0.000015"
+          quat="0.0117635 0.707151 -0.0135493 0.706835"
+          mass="1.993"
+          diaginertia="0.00558695 0.00491009 0.00290132"
+        />
+        <joint name="RL_hip_joint"/>
+        <geom class="visual" mesh="hip" quat="0 0 1 0"/>
+        <geom
+          class="collision"
+          type="cylinder"
+          size="0.046 0.0209"
+          pos="0 0.083 0"
+          quat="0.707107 0.707107 0 0"
+        />
+
+        <body name="RL_thigh" pos="0 0.083 0" childclass="hip">
+          <inertial
+            pos="-0.005607 -0.003877 -0.048199"
+            quat="0.717987 -0.031246 -0.0335669 0.694544"
+            mass="0.639"
+            diaginertia="0.0058474 0.00571186 0.000324584"
+          />
+          <joint name="RL_thigh_joint"/>
+          <geom class="visual" mesh="thigh"/>
+          <geom
+            class="collision"
+            type="box"
+            size="0.125 0.0187 0.0215"
+            pos="0 0 -0.125"
+            quat="0.707107 0 0.707107 0"
+          />
+
+          <body name="RL_calf" pos="0 0 -0.25" childclass="knee">
+            <inertial
+              pos="0.00215606 0.00004884 -0.166671"
+              quat="0.707462 0.00517582 0.00535172 0.706712"
+              mass="0.267"
+              diaginertia="0.00690975 0.00689712 0.000054885"
+            />
+            <joint name="RL_calf_joint"/>
+            <geom class="visual" mesh="calf"/>
+            <geom
+              class="collision"
+              type="box"
+              size="0.125 0.0104 0.008"
+              pos="0 0 -0.125"
+              quat="0.707107 0 0.707107 0"
+            />
+            <geom name="RL" class="foot"/>
+
+            <body name="RL_foot_sphere" pos="0 0 -0.25">
+              <geom name="RL_foot_sphere" type="sphere" size="0.03" mass="0" rgba="1 0 0 1" friction="0.1 0.02 0.01"/>
+              <site name="RL_foot_site" pos="0 0 0" rgba="1 0 0 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+    </body>
+  </worldbody>
+
+
+  <!-- ========== ACTUATORS ========== 
+       Use the go1 style: abduction / hip / knee motors. 
+  -->
+  <actuator>
+    <motor class="abduction" name="FR_hip"   joint="FR_hip_joint"/>
+    <motor class="hip"       name="FR_thigh" joint="FR_thigh_joint"/>
+    <motor class="knee"      name="FR_calf"  joint="FR_calf_joint"/>
+
+    <motor class="abduction" name="FL_hip"   joint="FL_hip_joint"/>
+    <motor class="hip"       name="FL_thigh" joint="FL_thigh_joint"/>
+    <motor class="knee"      name="FL_calf"  joint="FL_calf_joint"/>
+
+    <motor class="abduction" name="RR_hip"   joint="RR_hip_joint"/>
+    <motor class="hip"       name="RR_thigh" joint="RR_thigh_joint"/>
+    <motor class="knee"      name="RR_calf"  joint="RR_calf_joint"/>
+
+    <motor class="abduction" name="RL_hip"   joint="RL_hip_joint"/>
+    <motor class="hip"       name="RL_thigh" joint="RL_thigh_joint"/>
+    <motor class="knee"      name="RL_calf"  joint="RL_calf_joint"/>
+  </actuator>
+
+  <!-- ========== SENSORS ==========
+       As in go1 (including foot force sensors, IMU, noise on actuatorfrc, etc.).
+  -->
+  <sensor>
+    <!-- Joint pos/vel -->
+    <jointpos name="FR_hip_pos"    joint="FR_hip_joint"/>
+    <jointpos name="FR_thigh_pos"  joint="FR_thigh_joint"/>
+    <jointpos name="FR_calf_pos"   joint="FR_calf_joint"/>
+    <jointpos name="FL_hip_pos"    joint="FL_hip_joint"/>
+    <jointpos name="FL_thigh_pos"  joint="FL_thigh_joint"/>
+    <jointpos name="FL_calf_pos"   joint="FL_calf_joint"/>
+    <jointpos name="RR_hip_pos"    joint="RR_hip_joint"/>
+    <jointpos name="RR_thigh_pos"  joint="RR_thigh_joint"/>
+    <jointpos name="RR_calf_pos"   joint="RR_calf_joint"/>
+    <jointpos name="RL_hip_pos"    joint="RL_hip_joint"/>
+    <jointpos name="RL_thigh_pos"  joint="RL_thigh_joint"/>
+    <jointpos name="RL_calf_pos"   joint="RL_calf_joint"/>
+
+    <jointvel name="FR_hip_vel"    joint="FR_hip_joint"/>
+    <jointvel name="FR_thigh_vel"  joint="FR_thigh_joint"/>
+    <jointvel name="FR_calf_vel"   joint="FR_calf_joint"/>
+    <jointvel name="FL_hip_vel"    joint="FL_hip_joint"/>
+    <jointvel name="FL_thigh_vel"  joint="FL_thigh_joint"/>
+    <jointvel name="FL_calf_vel"   joint="FL_calf_joint"/>
+    <jointvel name="RR_hip_vel"    joint="RR_hip_joint"/>
+    <jointvel name="RR_thigh_vel"  joint="RR_thigh_joint"/>
+    <jointvel name="RR_calf_vel"   joint="RR_calf_joint"/>
+    <jointvel name="RL_hip_vel"    joint="RL_hip_joint"/>
+    <jointvel name="RL_thigh_vel"  joint="RL_thigh_joint"/>
+    <jointvel name="RL_calf_vel"   joint="RL_calf_joint"/>
+
+    <!-- Torque sensors with noise -->
+    <jointactuatorfrc name="FR_hip_torque"   joint="FR_hip_joint"   noise="0.01"/>
+    <jointactuatorfrc name="FR_thigh_torque" joint="FR_thigh_joint" noise="0.01"/>
+    <jointactuatorfrc name="FR_calf_torque"  joint="FR_calf_joint"  noise="0.01"/>
+    <jointactuatorfrc name="FL_hip_torque"   joint="FL_hip_joint"   noise="0.01"/>
+    <jointactuatorfrc name="FL_thigh_torque" joint="FL_thigh_joint" noise="0.01"/>
+    <jointactuatorfrc name="FL_calf_torque"  joint="FL_calf_joint"  noise="0.01"/>
+    <jointactuatorfrc name="RR_hip_torque"   joint="RR_hip_joint"   noise="0.01"/>
+    <jointactuatorfrc name="RR_thigh_torque" joint="RR_thigh_joint" noise="0.01"/>
+    <jointactuatorfrc name="RR_calf_torque"  joint="RR_calf_joint"  noise="0.01"/>
+    <jointactuatorfrc name="RL_hip_torque"   joint="RL_hip_joint"   noise="0.01"/>
+    <jointactuatorfrc name="RL_thigh_torque" joint="RL_thigh_joint" noise="0.01"/>
+    <jointactuatorfrc name="RL_calf_torque"  joint="RL_calf_joint"  noise="0.01"/>
+
+    <!-- IMU sensors on the trunk’s "imu" site -->
+    <framequat name="imu_quat" objtype="site" objname="imu"/>
+    <gyro      name="imu_gyro" site="imu"/>
+    <accelerometer name="imu_acc" site="imu"/>
+    <framepos    name="frame_pos" objtype="site" objname="imu"/>
+    <framelinvel name="frame_vel" objtype="site" objname="imu"/>
+
+    <!-- Foot force sensors -->
+    <force name="FL_foot_force" site="FL_foot_site"/>
+    <force name="FR_foot_force" site="FR_foot_site"/>
+    <force name="RL_foot_force" site="RL_foot_site"/>
+    <force name="RR_foot_force" site="RR_foot_site"/>
+
+    <!-- Lidar rangefinder -->
+    <rangefinder name="livox_ray" site="livox_lidar"/>
+  </sensor>
+
+  <!-- Keep a home pose keyframe from go1 (you can modify if desired) -->
+  <keyframe>
+    <key
+      name="home"
+      qpos="-1.0 0 0.27 1 0 0 0  0 0.9 -1.8  0 0.9 -1.8  0 0.9 -1.8  0 0.9 -1.8"
+      ctrl="0 0.9 -1.8  0 0.9 -1.8  0 0.9 -1.8  0 0.9 -1.8"
+    />
+  </keyframe>
+</mujoco>
